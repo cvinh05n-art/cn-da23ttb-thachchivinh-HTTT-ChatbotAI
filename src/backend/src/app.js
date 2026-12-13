@@ -1,29 +1,26 @@
-// Vai trò tệp: Lắp ráp ứng dụng Express: middleware chung, các nhóm endpoint, kiểm tra sức khỏe và xử lý lỗi.
-// Luồng tổng quát: nhận/cấu hình dữ liệu -> thực hiện trách nhiệm mô-đun -> xuất kết quả cho phần còn lại của ứng dụng.
-
 const express = require("express");
 const cors = require("cors");
 
 const authRoutes = require("./routes/authRoutes");
 const { poolPromise } = require("./config/database");
+
 const supplierRoutes = require("./routes/supplierRoutes");
 const purchaseOrderRoutes = require("./routes/purchaseOrderRoutes");
 const productRoutes = require("./routes/productRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+
+const orderRoutes = require("./routes/orderRoutes");
+const adminUserRoutes = require("./routes/adminUserRoutes");
+const chatbotRoutes = require("./routes/chatbotRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
 const app = express();
 
-// ================================
-// MIDDLEWARE
-// ================================
-
+// Middleware
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use("/api/purchase-orders", purchaseOrderRoutes);
 
-// ================================
-// DEFAULT ROUTE
-// ================================
-
+// Trang mặc định
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
@@ -32,10 +29,7 @@ app.get("/", (req, res) => {
     });
 });
 
-// ================================
-// HEALTH CHECK
-// ================================
-
+// Kiểm tra kết nối SQL Server
 app.get("/api/health", async (req, res) => {
     try {
         const pool = await poolPromise;
@@ -65,18 +59,17 @@ app.get("/api/health", async (req, res) => {
     }
 });
 
-// ================================
-// AUTH ROUTES
-// ================================
-
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/categories", categoryRoutes);
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/purchase-orders", purchaseOrderRoutes);
-// ================================
-// 404 NOT FOUND
-// ================================
-
+app.use("/api/orders", orderRoutes);
+app.use("/api/admin-users", adminUserRoutes);
+app.use("/api/chatbot", chatbotRoutes);
+app.use("/api/admin/dashboard", dashboardRoutes);
+// Không tìm thấy API
 app.use((req, res) => {
     res.status(404).json({
         success: false,
@@ -84,10 +77,7 @@ app.use((req, res) => {
     });
 });
 
-// ================================
-// GLOBAL ERROR HANDLER
-// ================================
-
+// Xử lý lỗi chung
 app.use((err, req, res, next) => {
     console.error("Server Error:", err);
 

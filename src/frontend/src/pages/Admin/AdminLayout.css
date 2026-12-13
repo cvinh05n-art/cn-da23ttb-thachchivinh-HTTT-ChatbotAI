@@ -223,3 +223,24 @@
     padding: 20px 15px;
   }
 }
+
+/* Admin shell refinements */
+.admin-header { position: sticky; top: 0; z-index: 50; }
+.admin-header-actions { flex-direction: row-reverse; }
+.admin-header-account { display:flex; align-items:center; gap:10px; }
+.admin-header-account strong, .admin-header-account small { display:block; }
+.admin-header-account strong { font-size:12px; }
+.admin-header-account small { color:#999; font-size:10px; margin-top:3px; }
+.admin-notification { width:36px; height:36px; display:grid; place-items:center; border-radius:8px; }
+.admin-notification:hover { background:#F5F3EF; color:#796653; }
+.admin-sidebar-close { display:none; margin-left:auto; border:0; background:transparent; color:#777; cursor:pointer; }
+.admin-sidebar-backdrop { display:none; }
+.admin-content { max-width:1600px; margin:0 auto; }
+@media (max-width:768px) {
+  .admin-sidebar { box-shadow: 12px 0 35px rgba(0,0,0,.08); }
+  .admin-sidebar-close { display:block; }
+  .admin-sidebar-backdrop { display:block; position:fixed; inset:0; z-index:90; border:0; background:rgba(20,20,20,.35); }
+  .admin-header-account > div { display:none; }
+  .admin-header { height:72px; }
+  .admin-header-title h2 { font-size:15px; }
+}

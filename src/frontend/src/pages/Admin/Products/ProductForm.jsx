@@ -1,622 +1,92 @@
-// Vai trò tệp: Màn hình React cho khu vực Admin; component chịu trách nhiệm tải dữ liệu, xử lý tương tác và dựng giao diện.
-// Component được dùng trong cây giao diện; các import bên dưới cung cấp dữ liệu, điều hướng và kiểu hiển thị.
-
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Save,
-  Upload,
-  X,
-  Plus,
-  Trash2
-} from 'lucide-react';
-
+import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
+import api from '../../../services/api';
 import './ProductForm.css';
 
-const STORAGE_KEY = 'shoptt_admin_products';
+const initialForm = { name:'', code:'', categoryId:'', description:'', price:'', image:'', status:'Đang bán' };
+const makeCombinations = (attributes) => attributes.reduce((rows, attr) => {
+  const values = attr.values.split(',').map(x => x.trim()).filter(Boolean);
+  if (!attr.name.trim() || !values.length) return rows;
+  if (!rows.length) return values.map(value => ({ [attr.name.trim()]: value }));
+  return rows.flatMap(row => values.map(value => ({ ...row, [attr.name.trim()]: value })));
+}, []);
 
-const categories = [
-  'Áo nam',
-  'Quần nam',
-  'Áo nữ',
-  'Quần nữ',
-  'Váy nữ',
-  'Áo khoác',
-  'Phụ kiện'
-];
-
-const brands = [
-  'ShopTT',
-  'Local Brand',
-  'Basic Wear',
-  'Minimal Style'
-];
-
-const initialForm = {
-  name: '',
-  code: '',
-  category: '',
-  brand: '',
-  description: '',
-  price: '',
-  originalPrice: '',
-  image: '',
-  status: 'Đang bán',
-  variants: [
-    {
-      size: 'M',
-      color: 'Đen',
-      stock: 0
-    }
-  ]
-};
-
-function ProductForm() {
-  const navigate = useNavigate();
+export default function ProductForm() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [categories,setCategories] = useState([]);
+  const [form,setForm] = useState(initialForm);
+  const [attributes,setAttributes] = useState([{name:'Kích thước',values:'S, M, L'}]);
+  const [existingVariantCount,setExistingVariantCount] = useState(0);
+  const [variantStock,setVariantStock] = useState('10');
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const combinations = useMemo(() => makeCombinations(attributes),[attributes]);
 
-  const [form, setForm] = useState(() => {
-    if (!id) return initialForm;
-
-    const products = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) || '[]'
-    );
-
-    const product = products.find(
-      (item) => String(item.id) === String(id)
-    );
-
-    return product
-      ? {
-          ...initialForm,
-          ...product,
-          variants: product.variants?.length
-            ? product.variants
-            : initialForm.variants
+  useEffect(() => {
+    (async () => {
+      try {
+        const r=await api.get('/categories'); setCategories(r.data?.data||[]);
+        if(id){
+          const p=await api.get(`/products/${id}`); const x=p.data.data;
+          setForm({name:x.ProductName||'',code:String(x.ProductID),categoryId:String(x.CategoryID||''),description:x.Description||'',price:x.BasePrice||'',image:x.Images?.find(i=>i.IsPrimary)?.ImageURL||'',status:x.Status==='Inactive'?'Ngừng bán':'Đang bán'});
+          setExistingVariantCount(x.Variants?.length || 0);
+          setAttributes([{name:'',values:''}]);
         }
-      : initialForm;
-  });
+      } catch(e){setError(e.response?.data?.message||'Không tải được dữ liệu biểu mẫu');}
+    })();
+  },[id]);
 
-  const [errors, setErrors] = useState({});
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-
-    setErrors((prev) => ({
-      ...prev,
-      [name]: ''
-    }));
-  };
-
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      alert('Vui lòng chọn một tệp hình ảnh.');
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Kích thước ảnh không được vượt quá 5MB.');
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      setForm((prev) => ({
-        ...prev,
-        image: reader.result
-      }));
-    };
-
-    reader.readAsDataURL(file);
-  };
-
-  const addVariant = () => {
-    setForm((prev) => ({
-      ...prev,
-      variants: [
-        ...prev.variants,
-        {
-          size: 'M',
-          color: 'Đen',
-          stock: 0
+  const change=e=>setForm(current=>({...current,[e.target.name]:e.target.value}));
+  const updateAttribute=(index,key,value)=>setAttributes(current=>current.map((a,i)=>i===index?{...a,[key]:value}:a));
+  const submit=async e=>{
+    e.preventDefault(); setError('');
+    if(!form.name.trim()||!form.categoryId||Number(form.price)<=0){setError('Vui lòng nhập tên, danh mục và giá hợp lệ.');return;}
+    if(!id && (!combinations.length || attributes.some(a=>!a.name.trim()||!a.values.trim()))){setError('Hãy khai báo ít nhất một thuộc tính và giá trị cho biến thể.');return;}
+    if(id && combinations.length && attributes.some(a=>!a.name.trim()||!a.values.trim())){setError('Vui lòng điền đầy đủ tên thuộc tính và các giá trị, hoặc xóa dòng chưa sử dụng.');return;}
+    setBusy(true);
+    try{
+      const data={...form,categoryId:Number(form.categoryId),price:Number(form.price)};
+      if(id) {
+        await api.put(`/products/${id}`,data);
+        if(combinations.length) {
+          data.attributes=attributes.map(a=>({name:a.name.trim(),values:a.values.split(',').map(v=>v.trim()).filter(Boolean)}));
+          data.variants=combinations.map((values,index)=>({sku:`${form.code||'SP'}-${Date.now()}-${index+1}`,price:Number(form.price),stock:Number(variantStock),attributes:values}));
+          await api.post(`/products/${id}/variants`,data);
         }
-      ]
-    }));
-  };
-
-  const updateVariant = (index, field, value) => {
-    setForm((prev) => ({
-      ...prev,
-      variants: prev.variants.map((variant, i) =>
-        i === index
-          ? { ...variant, [field]: value }
-          : variant
-      )
-    }));
-  };
-
-  const removeVariant = (index) => {
-    setForm((prev) => ({
-      ...prev,
-      variants: prev.variants.filter((_, i) => i !== index)
-    }));
-  };
-
-  const validateForm = () => {
-    const newErrors = {};
-
-    if (!form.name.trim()) {
-      newErrors.name = 'Vui lòng nhập tên sản phẩm.';
-    }
-
-    if (!form.code.trim()) {
-      newErrors.code = 'Vui lòng nhập mã sản phẩm.';
-    }
-
-    if (!form.category) {
-      newErrors.category = 'Vui lòng chọn danh mục.';
-    }
-
-    if (!form.price || Number(form.price) <= 0) {
-      newErrors.price = 'Giá bán phải lớn hơn 0.';
-    }
-
-    if (
-      form.originalPrice &&
-      Number(form.originalPrice) < Number(form.price)
-    ) {
-      newErrors.originalPrice =
-        'Giá gốc không được thấp hơn giá bán.';
-    }
-
-    if (!form.variants.length) {
-      newErrors.variants = 'Sản phẩm cần ít nhất một biến thể.';
-    }
-
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!validateForm()) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    const products = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) || '[]'
-    );
-
-    const totalStock = form.variants.reduce(
-      (total, variant) => total + Number(variant.stock || 0),
-      0
-    );
-
-    const productData = {
-      ...form,
-      id: id ? Number(id) : Date.now(),
-      code: form.code.trim(),
-      name: form.name.trim(),
-      price: Number(form.price),
-      originalPrice: Number(form.originalPrice || 0),
-      stock: totalStock,
-      status:
-        form.status === 'Ngừng bán'
-          ? 'Ngừng bán'
-          : totalStock === 0
-          ? 'Hết hàng'
-          : 'Đang bán'
-    };
-
-    let updatedProducts;
-
-    if (id) {
-      updatedProducts = products.map((product) =>
-        String(product.id) === String(id)
-          ? productData
-          : product
-      );
-    } else {
-      const duplicateCode = products.some(
-        (product) =>
-          product.code.toLowerCase() ===
-          productData.code.toLowerCase()
-      );
-
-      if (duplicateCode) {
-        setErrors({
-          code: 'Mã sản phẩm đã tồn tại.'
-        });
-        return;
       }
-
-      updatedProducts = [...products, productData];
-    }
-
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(updatedProducts)
-    );
-
-    alert(
-      id
-        ? 'Cập nhật sản phẩm thành công!'
-        : 'Thêm sản phẩm thành công!'
-    );
-
-    navigate('/admin/products');
+      else {
+        data.attributes=attributes.map(a=>({name:a.name.trim(),values:a.values.split(',').map(v=>v.trim()).filter(Boolean)}));
+        data.variants=combinations.map((values,index)=>({sku:`${form.code||'SP'}-${index+1}`,price:Number(form.price),stock:Number(variantStock),attributes:values}));
+        await api.post('/products',data);
+      }
+      alert(id?'Cập nhật thông tin sản phẩm thành công':'Thêm sản phẩm và biến thể thành công');
+      navigate('/admin/products');
+    }catch(e){setError(e.response?.data?.message||'Lưu sản phẩm thất bại');}
+    finally{setBusy(false);}
   };
 
-  return (
-    <div className="product-form-page">
-
-      <div className="product-form-heading">
-        <div>
-          <button
-            className="form-back-btn"
-            onClick={() => navigate('/admin/products')}
-          >
-            <ArrowLeft size={17} />
-            Quay lại danh sách
-          </button>
-
-          <h1>{id ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h1>
-
-          <p>
-            {id
-              ? 'Cập nhật thông tin sản phẩm trong hệ thống.'
-              : 'Nhập thông tin để tạo sản phẩm mới.'}
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit}>
-
-        <div className="product-form-layout">
-
-          {/* THÔNG TIN CƠ BẢN */}
-
-          <div className="product-form-main">
-
-            <section className="form-section">
-              <div className="form-section-heading">
-                <h3>Thông tin cơ bản</h3>
-                <p>Thông tin nhận diện sản phẩm.</p>
-              </div>
-
-              <div className="form-grid">
-
-                <div className="form-group full-width">
-                  <label>Tên sản phẩm <span>*</span></label>
-                  <input
-                    name="name"
-                    value={form.name}
-                    onChange={handleChange}
-                    placeholder="Nhập tên sản phẩm..."
-                  />
-                  {errors.name && <small>{errors.name}</small>}
-                </div>
-
-                <div className="form-group">
-                  <label>Mã sản phẩm <span>*</span></label>
-                  <input
-                    name="code"
-                    value={form.code}
-                    onChange={handleChange}
-                    placeholder="VD: SP007"
-                  />
-                  {errors.code && <small>{errors.code}</small>}
-                </div>
-
-                <div className="form-group">
-                  <label>Thương hiệu</label>
-                  <select
-                    name="brand"
-                    value={form.brand}
-                    onChange={handleChange}
-                  >
-                    <option value="">Chọn thương hiệu</option>
-                    {brands.map((brand) => (
-                      <option key={brand} value={brand}>
-                        {brand}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label>Danh mục <span>*</span></label>
-                  <select
-                    name="category"
-                    value={form.category}
-                    onChange={handleChange}
-                  >
-                    <option value="">Chọn danh mục</option>
-                    {categories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.category && (
-                    <small>{errors.category}</small>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label>Trạng thái</label>
-                  <select
-                    name="status"
-                    value={form.status}
-                    onChange={handleChange}
-                  >
-                    <option value="Đang bán">Đang bán</option>
-                    <option value="Ngừng bán">Ngừng bán</option>
-                  </select>
-                </div>
-
-                <div className="form-group full-width">
-                  <label>Mô tả sản phẩm</label>
-                  <textarea
-                    name="description"
-                    value={form.description}
-                    onChange={handleChange}
-                    placeholder="Nhập mô tả sản phẩm..."
-                    rows="5"
-                  />
-                </div>
-
-              </div>
-            </section>
-
-            {/* GIÁ BÁN */}
-
-            <section className="form-section">
-              <div className="form-section-heading">
-                <h3>Thông tin giá bán</h3>
-                <p>Thiết lập giá bán cho sản phẩm.</p>
-              </div>
-
-              <div className="form-grid">
-
-                <div className="form-group">
-                  <label>Giá bán (VNĐ) <span>*</span></label>
-                  <input
-                    type="number"
-                    min="0"
-                    name="price"
-                    value={form.price}
-                    onChange={handleChange}
-                    placeholder="VD: 250000"
-                  />
-                  {errors.price && <small>{errors.price}</small>}
-                </div>
-
-                <div className="form-group">
-                  <label>Giá gốc (VNĐ)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    name="originalPrice"
-                    value={form.originalPrice}
-                    onChange={handleChange}
-                    placeholder="VD: 350000"
-                  />
-                  {errors.originalPrice && (
-                    <small>{errors.originalPrice}</small>
-                  )}
-                </div>
-
-              </div>
-            </section>
-
-            {/* BIẾN THỂ */}
-
-            <section className="form-section">
-              <div className="form-section-heading form-variant-heading">
-                <div>
-                  <h3>Biến thể sản phẩm</h3>
-                  <p>Quản lý kích thước, màu sắc và tồn kho.</p>
-                </div>
-
-                <button
-                  type="button"
-                  className="variant-add-btn"
-                  onClick={addVariant}
-                >
-                  <Plus size={16} />
-                  Thêm biến thể
-                </button>
-              </div>
-
-              {errors.variants && <small>{errors.variants}</small>}
-
-              <div className="variant-list">
-
-                {form.variants.map((variant, index) => (
-                  <div className="variant-row" key={index}>
-
-                    <div className="form-group">
-                      <label>Kích thước</label>
-                      <select
-                        value={variant.size}
-                        onChange={(e) =>
-                          updateVariant(index, 'size', e.target.value)
-                        }
-                      >
-                        {['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'].map(
-                          (size) => (
-                            <option key={size} value={size}>
-                              {size}
-                            </option>
-                          )
-                        )}
-                      </select>
-                    </div>
-
-                    <div className="form-group">
-                      <label>Màu sắc</label>
-                      <select
-                        value={variant.color}
-                        onChange={(e) =>
-                          updateVariant(index, 'color', e.target.value)
-                        }
-                      >
-                        {[
-                          'Đen',
-                          'Trắng',
-                          'Be',
-                          'Nâu',
-                          'Xám',
-                          'Xanh',
-                          'Đỏ'
-                        ].map((color) => (
-                          <option key={color} value={color}>
-                            {color}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-group">
-                      <label>Số lượng tồn</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={variant.stock}
-                        onChange={(e) =>
-                          updateVariant(
-                            index,
-                            'stock',
-                            Number(e.target.value)
-                          )
-                        }
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      className="variant-remove-btn"
-                      onClick={() => removeVariant(index)}
-                      title="Xóa biến thể"
-                    >
-                      <Trash2 size={17} />
-                    </button>
-
-                  </div>
-                ))}
-
-              </div>
-            </section>
-
-          </div>
-
-          {/* HÌNH ẢNH */}
-
-          <aside className="product-form-sidebar">
-
-            <section className="form-section">
-              <div className="form-section-heading">
-                <h3>Hình ảnh sản phẩm</h3>
-                <p>Ảnh đại diện sản phẩm.</p>
-              </div>
-
-              <label className="product-image-upload">
-
-                {form.image ? (
-                  <div className="product-image-preview">
-                    <img src={form.image} alt="Preview" />
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setForm((prev) => ({
-                          ...prev,
-                          image: ''
-                        }));
-                      }}
-                    >
-                      <X size={17} />
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <Upload size={27} />
-                    <strong>Tải ảnh lên</strong>
-                    <span>PNG, JPG hoặc WEBP</span>
-                    <span>Tối đa 5MB</span>
-                  </>
-                )}
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  hidden
-                />
-
-              </label>
-            </section>
-
-            <section className="form-section">
-              <div className="form-section-heading">
-                <h3>Tóm tắt tồn kho</h3>
-              </div>
-
-              <div className="stock-summary">
-                <span>Tổng số lượng</span>
-                <strong>
-                  {form.variants.reduce(
-                    (total, variant) =>
-                      total + Number(variant.stock || 0),
-                    0
-                  )}
-                </strong>
-              </div>
-            </section>
-
-          </aside>
-
-        </div>
-
-        {/* ACTIONS */}
-
-        <div className="product-form-actions">
-
-          <button
-            type="button"
-            className="form-cancel-btn"
-            onClick={() => navigate('/admin/products')}
-          >
-            Hủy
-          </button>
-
-          <button type="submit" className="form-save-btn">
-            <Save size={17} />
-            {id ? 'Lưu thay đổi' : 'Tạo sản phẩm'}
-          </button>
-
-        </div>
-
-      </form>
-
-    </div>
-  );
+  return <div className="product-form-page">
+    <div className="product-form-heading"><button type="button" onClick={()=>navigate('/admin/products')}><ArrowLeft size={17}/> Quay lại</button><h1>{id?'Chỉnh sửa sản phẩm':'Thêm sản phẩm mới'}</h1><p>Quản lý thông tin và các thuộc tính biến thể của sản phẩm.</p></div>
+    <form onSubmit={submit} className="product-form-main">
+      <section className="form-section"><h2>Thông tin cơ bản</h2><div className="form-grid">
+        <label className="form-group">Tên sản phẩm *<input name="name" value={form.name} onChange={change} required/></label>
+        <label className="form-group">Mã sản phẩm<input name="code" value={form.code} onChange={change} placeholder="Tự sinh nếu bỏ trống"/></label>
+        <label className="form-group">Danh mục *<select name="categoryId" value={form.categoryId} onChange={change} required><option value="">Chọn danh mục</option>{categories.map(c=><option key={c.CategoryID} value={c.CategoryID}>{c.CategoryName}</option>)}</select></label>
+        <label className="form-group">Giá bán mặc định (VNĐ) *<input type="number" min="1" name="price" value={form.price} onChange={change} required/></label>
+        <label className="form-group">Trạng thái<select name="status" value={form.status} onChange={change}><option>Đang bán</option><option>Ngừng bán</option></select></label>
+        <label className="form-group">URL hình ảnh<input name="image" value={form.image} onChange={change} placeholder="https://..."/></label>
+        <label className="form-group full-width">Mô tả<textarea name="description" rows="4" value={form.description} onChange={change}/></label>
+      </div></section>
+      {!id && <section className="form-section variant-builder"><div className="variant-builder-heading"><div><h2>Thuộc tính biến thể</h2><p>Ví dụ: Kích thước = S, M, L; Màu sắc = Đen, Trắng. Hệ thống tự tạo các tổ hợp.</p></div><button type="button" className="variant-add-button" onClick={()=>setAttributes(current=>[...current,{name:'',values:''}])}><Plus size={16}/> Thêm thuộc tính</button></div>
+        {attributes.map((a,index)=><div className="variant-attribute-row" key={index}><label className="form-group">Tên thuộc tính<input value={a.name} onChange={e=>updateAttribute(index,'name',e.target.value)} placeholder="Ví dụ: Chất liệu"/></label><label className="form-group">Các giá trị, phân cách bằng dấu phẩy<input value={a.values} onChange={e=>updateAttribute(index,'values',e.target.value)} placeholder="Ví dụ: Cotton, Linen"/></label><button type="button" className="variant-remove-button" disabled={attributes.length===1} onClick={()=>setAttributes(current=>current.filter((_,i)=>i!==index))} aria-label="Xóa thuộc tính"><Trash2 size={17}/></button></div>)}
+        <label className="form-group variant-stock">Tồn kho ban đầu cho mỗi tổ hợp<input type="number" min="0" value={variantStock} onChange={e=>setVariantStock(e.target.value)}/></label>
+        <div className="variant-preview"><strong>{combinations.length} tổ hợp biến thể sẽ được tạo</strong>{combinations.length>0&&<ul>{combinations.slice(0,12).map((v,i)=><li key={i}>{Object.entries(v).map(([k,val])=>`${k}: ${val}`).join(' / ')}</li>)}</ul>}{combinations.length>12&&<small>Và {combinations.length-12} tổ hợp khác...</small>}</div>
+      </section>}
+      {id&&<section className="form-section variant-builder"><div className="variant-builder-heading"><div><h2>Bổ sung biến thể</h2><p>Hiện có {existingVariantCount} biến thể. Có thể thêm kích thước, màu sắc hoặc thuộc tính khác; biến thể cũ và tồn kho không bị xóa.</p></div></div>{attributes.map((a,index)=><div className="variant-attribute-row" key={index}><label className="form-group">Tên thuộc tính<input value={a.name} onChange={e=>updateAttribute(index,'name',e.target.value)} placeholder="Ví dụ: Kích thước"/></label><label className="form-group">Các giá trị, phân cách bằng dấu phẩy<input value={a.values} onChange={e=>updateAttribute(index,'values',e.target.value)} placeholder="Ví dụ: S, M, L, XL"/></label><button type="button" className="variant-remove-button" disabled={attributes.length===1} onClick={()=>setAttributes(current=>current.filter((_,i)=>i!==index))} aria-label="Xóa thuộc tính"><Trash2 size={17}/></button></div>)}<button type="button" className="variant-add-button" onClick={()=>setAttributes(current=>[...current,{name:'',values:''}])}><Plus size={16}/> Thêm thuộc tính</button><label className="form-group variant-stock">Tồn kho ban đầu cho mỗi tổ hợp<input type="number" min="0" value={variantStock} onChange={e=>setVariantStock(e.target.value)}/></label><div className="variant-preview"><strong>{combinations.length} tổ hợp mới sẽ được thêm</strong>{combinations.length>0&&<ul>{combinations.slice(0,12).map((v,i)=><li key={i}>{Object.entries(v).map(([k,val])=>`${k}: ${val}`).join(' / ')}</li>)}</ul>}</div></section>}
+      {error&&<p className="product-form-error">{error}</p>}
+      <button type="submit" disabled={busy}><Save size={17}/>{busy?'Đang lưu...':'Lưu sản phẩm'}</button>
+    </form>
+  </div>;
 }
-
-export default ProductForm;

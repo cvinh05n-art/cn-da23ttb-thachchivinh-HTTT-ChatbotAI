@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Heart, ShoppingBag, Minus, Plus, Truck, ShieldCheck, RotateCcw, ChevronRight, Check } from 'lucide-react';
+import { ArrowLeft, Heart, ShoppingBag, Minus, Plus, Truck, ShieldCheck, RotateCcw, ChevronRight } from 'lucide-react';
 import api from '../../services/api';
 import './ProductDetail.css';
 
@@ -18,8 +18,7 @@ export default function ProductDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedImage, setSelectedImage] = useState(0);
-  const [selectedSize, setSelectedSize] = useState(null);
-  const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedAttributes, setSelectedAttributes] = useState({});
   const [quantity, setQuantity] = useState(1);
   const [favorite, setFavorite] = useState(false);
   const [notification, setNotification] = useState('');
@@ -47,12 +46,19 @@ export default function ProductDetail() {
     return list.length ? list : [FALLBACK_IMAGE];
   }, [product]);
   const variants = product?.Variants || [];
-  const sizes = [...new Map(variants.filter(v => v.Size).map(v => [v.Size.SizeID, v.Size])).values()];
-  const colors = [...new Map(variants.filter(v => v.Color).map(v => [v.Color.ColorID, v.Color])).values()];
-  const selectedVariant = variants.find(v =>
-    (!sizes.length || v.Size?.SizeID === selectedSize) &&
-    (!colors.length || v.Color?.ColorID === selectedColor)
+  const attributes = product?.Attributes || [];
+  // Chỉ chọn được biến thể khi khách đã chọn ĐỦ mọi thuộc tính và khớp chính xác.
+  const hasAllAttributes = attributes.length > 0 && attributes.every(
+    attribute => Boolean(selectedAttributes[attribute.AttributeID])
   );
+  const selectedVariant = hasAllAttributes
+    ? variants.find(variant => attributes.every(attribute =>
+        variant.Attributes.some(value =>
+          value.AttributeID === attribute.AttributeID &&
+          value.AttributeValueID === selectedAttributes[attribute.AttributeID]
+        )
+      ))
+    : null;
   const price = selectedVariant?.Price ?? product?.BasePrice ?? 0;
 
   useEffect(() => {
@@ -61,9 +67,9 @@ export default function ProductDetail() {
     setFavorite(saved.some(item => Number(item.id) === Number(product.ProductID)));
   }, [product]);
 
-  const notify = (message) => {
-    setNotification(message);
-    window.setTimeout(() => setNotification(''), 2800);
+  const notify = (message, showCartLink = false) => {
+    setNotification({ message, showCartLink });
+    window.setTimeout(() => setNotification(''), 5000);
   };
 
   const toggleFavorite = () => {
@@ -78,25 +84,25 @@ export default function ProductDetail() {
   };
 
   const addToCart = () => {
-    if (sizes.length && !selectedSize) return notify('Vui lòng chọn kích thước.');
-    if (colors.length && !selectedColor) return notify('Vui lòng chọn màu sắc.');
-    if (variants.length && !selectedVariant) return notify('Biến thể này hiện không khả dụng.');
+    if (attributes.some(a => !selectedAttributes[a.AttributeID])) return notify('Vui lòng chọn đầy đủ thuộc tính sản phẩm.');
+    if (!selectedVariant) return notify('Vui lòng chọn tổ hợp thuộc tính hợp lệ.');
+    if (!selectedVariant.VariantID) return notify('Biến thể không hợp lệ, vui lòng tải lại trang.');
+    if (Number(selectedVariant.Stock) < quantity) return notify(`Chỉ còn ${selectedVariant.Stock} sản phẩm trong kho.`);
     const cartItem = {
       productId: product.ProductID,
-      variantId: selectedVariant?.VariantID ?? null,
+      variantId: selectedVariant.VariantID,
       name: product.ProductName,
       price: Number(price),
       image: images[0],
-      size: selectedVariant?.Size?.SizeName || 'Mặc định',
-      color: selectedVariant?.Color?.ColorName || 'Mặc định',
+      variantDescription: selectedVariant.Attributes.map(a => `${a.AttributeName}: ${a.ValueName}`).join(' | '),
       quantity
     };
     const cart = JSON.parse(localStorage.getItem('shoptt_cart') || '[]');
-    const found = cart.find(item => item.productId === cartItem.productId && item.variantId === cartItem.variantId && item.size === cartItem.size && item.color === cartItem.color);
+    const found = cart.find(item => Number(item.variantId) === Number(cartItem.variantId));
     if (found) found.quantity += quantity;
     else cart.push(cartItem);
     localStorage.setItem('shoptt_cart', JSON.stringify(cart));
-    notify('Đã thêm sản phẩm vào giỏ hàng!');
+    notify('Đã thêm sản phẩm vào giỏ hàng!', true);
   };
 
   if (loading) return <div className="product-not-found"><p>Đang tải thông tin sản phẩm...</p></div>;
@@ -114,18 +120,27 @@ export default function ProductDetail() {
           {images.length > 1 && <div className="detail-thumbnails">{images.map((image, index) => <button key={index} className={selectedImage === index ? 'active' : ''} onClick={() => setSelectedImage(index)}><img src={image} alt={`${product.ProductName} ${index + 1}`} /></button>)}</div>}
         </div>
         <div className="detail-information">
-          <span className="detail-category">{product.Category?.CategoryName || 'Sản phẩm'}</span>
+          <span className="detail-category">{product.CategoryName || product.Category?.CategoryName || 'Sản phẩm'}</span>
           <h1>{product.ProductName}</h1>
           {product.Brand?.BrandName && <p>{product.Brand.BrandName}</p>}
           <div className="detail-price">{formatPrice(price)}</div>
           <div className="detail-divider" />
           <div className="detail-description"><h3>Mô tả sản phẩm</h3><p>{product.Description || product.ShortDescription || 'Thông tin mô tả đang được cập nhật.'}</p></div>
-          {colors.length > 0 && <div className="detail-option"><div className="option-title"><h3>Màu sắc</h3><span>{colors.find(c => c.ColorID === selectedColor)?.ColorName || 'Chưa chọn'}</span></div><div className="color-list">{colors.map(color => <button key={color.ColorID} title={color.ColorName} aria-label={color.ColorName} className={selectedColor === color.ColorID ? 'active' : ''} style={{backgroundColor: color.ColorCode || '#ccc'}} onClick={() => setSelectedColor(color.ColorID)}>{selectedColor === color.ColorID && <Check size={16}/>}</button>)}</div></div>}
-          {sizes.length > 0 && <div className="detail-option"><div className="option-title"><h3>Kích thước</h3></div><div className="size-list">{sizes.map(size => <button key={size.SizeID} className={selectedSize === size.SizeID ? 'active' : ''} onClick={() => setSelectedSize(size.SizeID)}>{size.SizeName}</button>)}</div></div>}
-          {variants.length === 0 && <p className="detail-description">Sản phẩm chưa khai báo biến thể kích thước/màu sắc.</p>}
+          {attributes.map(attribute => <div className="detail-option" key={attribute.AttributeID}><div className="option-title"><h3>{attribute.AttributeName}</h3><span>{attribute.Values.find(v => v.AttributeValueID === selectedAttributes[attribute.AttributeID])?.ValueName || 'Chưa chọn'}</span></div><div className="size-list">{attribute.Values.map(value => <button key={value.AttributeValueID} className={selectedAttributes[attribute.AttributeID] === value.AttributeValueID ? 'active' : ''} onClick={() => setSelectedAttributes(current => ({...current,[attribute.AttributeID]:value.AttributeValueID}))}>{value.ValueName}</button>)}</div></div>)}
+          {variants.length > 0 && <p className="detail-stock">{selectedVariant ? `Còn ${selectedVariant.Stock} sản phẩm` : 'Vui lòng chọn thuộc tính để xem tồn kho.'}</p>}
+          {variants.length === 0 && <p className="detail-description">Sản phẩm chưa có biến thể khả dụng.</p>}
           <div className="detail-option"><h3>Số lượng</h3><div className="quantity-control"><button onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus size={15}/></button><span>{quantity}</span><button onClick={() => setQuantity(q => q + 1)}><Plus size={15}/></button></div></div>
           <div className="detail-actions"><button className="add-cart-button" onClick={addToCart}><ShoppingBag size={19}/>Thêm vào giỏ hàng</button><button className={`detail-favorite ${favorite ? 'active' : ''}`} onClick={toggleFavorite} aria-label="Yêu thích"><Heart size={20} fill={favorite ? 'currentColor' : 'none'}/></button></div>
-          {notification && <div className="detail-notification">{notification}</div>}
+          {notification && (
+            <div className={`detail-notification ${notification.showCartLink ? 'success' : ''}`} role="status" aria-live="polite">
+              <span>{notification.message}</span>
+              {notification.showCartLink && (
+                <Link to="/cart" className="detail-cart-link">
+                  Xem giỏ hàng <ChevronRight size={15} />
+                </Link>
+              )}
+            </div>
+          )}
           <div className="detail-benefits"><div><Truck size={20}/><span>Giao hàng toàn quốc</span></div><div><ShieldCheck size={20}/><span>Cam kết chất lượng</span></div><div><RotateCcw size={20}/><span>Hỗ trợ đổi trả</span></div></div>
         </div>
       </section>

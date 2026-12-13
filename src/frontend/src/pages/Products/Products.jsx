@@ -450,6 +450,38 @@ function Products() {
         </div>
       </main>
 
+      {/* FOOTER */}
+      <footer className="products-footer" id="footer">
+        <div className="products-footer-content">
+          <div className="products-footer-brand">
+            <a href="/" className="products-footer-logo">Shop<span>TT.</span></a>
+            <p>Phong cách tối giản, lựa chọn tinh tế. Đồng hành cùng bạn trong từng khoảnh khắc.</p>
+          </div>
+
+          <div className="products-footer-column">
+            <h3>Khám phá</h3>
+            <a href="/">Trang chủ</a>
+            <a href="/products">Tất cả sản phẩm</a>
+            <a href="/#about">Giới thiệu</a>
+          </div>
+
+          <div className="products-footer-column">
+            <h3>Hỗ trợ</h3>
+            <a href="/cart">Giỏ hàng</a>
+            <a href="/orders">Theo dõi đơn hàng</a>
+            <a href="mailto:support@shoptt.vn">Liên hệ hỗ trợ</a>
+          </div>
+
+          <div className="products-footer-column">
+            <h3>Thông tin</h3>
+            <a href="mailto:support@shoptt.vn">Email: support@shoptt.vn</a>
+            <a href="tel:19000000">Hotline: 1900 0000</a>
+          </div>
+        </div>
+
+        <div className="products-footer-bottom">© 2026 ShopTT. All rights reserved.</div>
+      </footer>
+
     </div>
   );
 }

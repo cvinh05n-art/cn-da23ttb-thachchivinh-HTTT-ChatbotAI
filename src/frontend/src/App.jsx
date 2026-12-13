@@ -1,6 +1,3 @@
-// Vai trò tệp: Thành phần gốc của giao diện, thiết lập cấu trúc ứng dụng và điều hướng giữa các trang.
-// Component được dùng trong cây giao diện; các import bên dưới cung cấp dữ liệu, điều hướng và kiểu hiển thị.
-
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import Login from './pages/Auth/Login';
@@ -20,17 +17,41 @@ import OrderDetail from './pages/Orders/OrderDetail';
 
 import AdminLayout from './pages/Admin/AdminLayout';
 import Dashboard from './pages/Admin/Dashboard';
+
 import ProductList from './pages/Admin/Products/ProductList';
 import ProductForm from './pages/Admin/Products/ProductForm';
+
+import CategoryList from './pages/Admin/Categories/CategoryList';
+import OrderList from './pages/Admin/Orders/OrderList';
+import CustomerList from './pages/Admin/Customers/CustomerList';
+import AdminAccountList from './pages/Admin/Accounts/AdminAccountList';
+import Chatbot from './components/Chatbot';
+
+// Trang quản trị tạm thời
+function AdminPlaceholder({ title }) {
+  return (
+    <div style={{
+      padding: '24px',
+      background: '#fff',
+      borderRadius: '10px',
+      minHeight: '300px'
+    }}>
+      <h2>{title}</h2>
+      <p>Chức năng đang được hoàn thiện.</p>
+    </div>
+  );
+}
 
 function App() {
   return (
     <BrowserRouter>
-      {/* Khai báo các URL của cửa hàng và khu vực quản trị. */}
+      <>
       <Routes>
+
+        {/* WEBSITE KHÁCH HÀNG */}
         <Route path="/" element={<Home />} />
         <Route path="/products" element={<Products />} />
-        <Route path="/products/:id" element={<ProductDetail />}/>
+        <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/checkout" element={<Checkout />} />
 
@@ -42,16 +63,33 @@ function App() {
         <Route path="/orders" element={<MyOrders />} />
         <Route path="/orders/:orderCode" element={<OrderDetail />} />
 
-        {/* Các trang con quản trị được hiển thị bên trong AdminLayout. */}
+        {/* ADMIN */}
         <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="products" element={<ProductList />} />
-        <Route path="products/add" element={<ProductForm />} />
-        <Route path="products/edit/:id" element={<ProductForm />} />
+
+          <Route index element={<Dashboard />} />
+
+          {/* Sản phẩm */}
+          <Route path="products" element={<ProductList />} />
+          <Route path="products/add" element={<ProductForm />} />
+          <Route path="products/edit/:id" element={<ProductForm />} />
+
+          {/* Danh mục */}
+          <Route path="categories" element={<CategoryList />} />
+
+          {/* Đơn hàng */}
+          <Route path="orders" element={<OrderList />} />
+
+          {/* Khách hàng */}
+          <Route path="customers" element={<CustomerList />} />
+
+          {/* Tài khoản quản trị */}
+          <Route path="accounts" element={<AdminAccountList />} />
+
         </Route>
 
-        
       </Routes>
+      <Chatbot />
+      </>
     </BrowserRouter>
   );
 }

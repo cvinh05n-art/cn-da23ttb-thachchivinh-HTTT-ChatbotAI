@@ -102,12 +102,12 @@ function Home() {
             Shop<span>TT.</span>
           </a>
 
-         <nav className="navigation">
-             <a href="/">Trang chủ</a>
-             <a href="/products">Sản phẩm</a>
-            <a href="/#products">Sản phẩm</a>
+          <nav className="navigation" aria-label="Điều hướng chính">
+            <Link to="/">Trang chủ</Link>
+            <Link to="/products">Sản phẩm</Link>
+            <a href="/#products">Nổi bật</a>
             <a href="/#about">Giới thiệu</a>
-            </nav>
+          </nav>
 
           <div className="header-actions">
             <button aria-label="Tìm kiếm">
@@ -279,44 +279,46 @@ function Home() {
       </section>
 
       {/* FOOTER */}
-      <footer className="footer">
+      <footer className="footer" id="footer">
         <div className="container footer-content">
-
           <div className="footer-brand">
-            <a href="/" className="logo">
+            <Link to="/" className="logo">
               Shop<span>TT.</span>
-            </a>
-
+            </Link>
             <p>
               Phong cách tối giản, lựa chọn tinh tế.
               Đồng hành cùng bạn trong từng khoảnh khắc.
             </p>
+            <p className="footer-tagline">Thời trang dành cho phong cách mỗi ngày.</p>
           </div>
 
-          <div>
+          <div className="footer-column">
             <h3>Khám phá</h3>
-            <a href="#products">Sản phẩm</a>
-            <a href="#products">Sản phẩm</a>
-            <a href="#about">Giới thiệu</a>
+            <Link to="/products">Tất cả sản phẩm</Link>
+            <a href="/#products">Sản phẩm nổi bật</a>
+            <a href="/#about">Về ShopTT</a>
           </div>
 
-          <div>
-            <h3>Hỗ trợ</h3>
-            <a href="#footer">Chính sách mua hàng</a>
-            <a href="#footer">Chính sách đổi trả</a>
-            <a href="#footer">Liên hệ</a>
+          <div className="footer-column">
+            <h3>Hỗ trợ khách hàng</h3>
+            <Link to="/cart">Giỏ hàng</Link>
+            <Link to="/orders">Theo dõi đơn hàng</Link>
+            <Link to="/checkout">Hướng dẫn đặt hàng</Link>
+            <a href="mailto:support@shoptt.vn?subject=Ho%20tro%20khach%20hang%20ShopTT">Trung tâm hỗ trợ</a>
           </div>
 
-          <div>
-            <h3>Thông tin</h3>
-            <p>Email: support@shoptt.vn</p>
-            <p>Hotline: 1900 0000</p>
+          <div className="footer-column">
+            <h3>Tài khoản & liên hệ</h3>
+            <Link to="/profile">Thông tin tài khoản</Link>
+            <Link to="/wishlist">Sản phẩm yêu thích</Link>
+            <a href="mailto:support@shoptt.vn">support@shoptt.vn</a>
+            <a href="tel:19000000">Hotline: 1900 0000</a>
           </div>
-
         </div>
 
         <div className="footer-bottom">
-          © 2026 ShopTT. All rights reserved.
+          <span>© 2026 ShopTT. All rights reserved.</span>
+          <span>Website bán hàng thời trang trực tuyến ShopTT.</span>
         </div>
       </footer>
 

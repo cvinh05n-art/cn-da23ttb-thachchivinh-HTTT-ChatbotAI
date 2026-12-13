@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 
 import './Profile.css';
+import api from '../../services/api';
 
 function Profile() {
   const navigate = useNavigate();
@@ -51,38 +52,37 @@ function Profile() {
   });
 
   useEffect(() => {
-    const savedUser = JSON.parse(
-      localStorage.getItem('shoptt_user') || 'null'
-    );
+    const token = localStorage.getItem('token');
+    if (!token) { navigate('/login'); return; }
 
-    if (!savedUser) {
-      navigate('/login');
-      return;
-    }
-
-    setUser(savedUser);
-
-    setForm({
-      fullName: savedUser.fullName || '',
-      email: savedUser.email || '',
-      phone: savedUser.phone || ''
-    });
-
-    const savedAddresses = savedUser.addresses || [];
-
-    // Tương thích với tài khoản được tạo từ phiên bản Register trước.
-    if (savedAddresses.length === 0 && (savedUser.address || savedUser.city)) {
-      savedAddresses.push({
-        id: Date.now(),
-        fullName: savedUser.fullName || '',
-        phone: savedUser.phone || '',
-        address: savedUser.address || '',
-        city: savedUser.city || '',
-        isDefault: true
-      });
-    }
-
-    setAddresses(savedAddresses);
+    const loadProfile = async () => {
+      try {
+        const response = await api.get('/auth/me');
+        const data = response.data?.data;
+        if (!data) throw new Error('Không tải được thông tin tài khoản');
+        const currentUser = {
+          ...data,
+          id: data.UserID,
+          fullName: data.FullName || '',
+          email: data.Email || '',
+          phone: data.Phone || '',
+          role: data.Role || 'Customer'
+        };
+        setUser(currentUser);
+        setForm({ fullName: currentUser.fullName, email: currentUser.email, phone: currentUser.phone });
+        // Địa chỉ cũ chỉ được giữ tạm ở trình duyệt, chưa có bảng địa chỉ trong CSDL.
+        const localUser = JSON.parse(localStorage.getItem('shoptt_user') || '{}');
+        setAddresses(Array.isArray(localUser.addresses) ? localUser.addresses : []);
+        localStorage.setItem('shoptt_user', JSON.stringify({ ...localUser, ...currentUser }));
+      } catch (error) {
+        if (error.response?.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('shoptt_user');
+          navigate('/login');
+        } else showMessage(error.response?.data?.message || 'Không thể tải thông tin tài khoản');
+      }
+    };
+    loadProfile();
   }, [navigate]);
 
   const showMessage = (text) => {
@@ -116,41 +116,24 @@ function Profile() {
     setUser(safeUser);
   };
 
-  const handleProfileSubmit = (e) => {
+  const handleProfileSubmit = async (e) => {
     e.preventDefault();
-
-    if (!user) return;
-
-    const users = JSON.parse(
-      localStorage.getItem('shoptt_users') || '[]'
-    );
-
-    const emailExists = users.some(
-      (item) =>
-        item.id !== user.id &&
-        item.email.toLowerCase() === form.email.toLowerCase()
-    );
-
-    if (emailExists) {
-      showMessage('Email này đã được tài khoản khác sử dụng.');
-      return;
+    try {
+      const response = await api.put('/auth/profile', form);
+      const data = response.data?.data;
+      const updatedUser = {
+        ...user, ...data,
+        id: data.UserID,
+        fullName: data.FullName,
+        email: data.Email,
+        phone: data.Phone || ''
+      };
+      setUser(updatedUser);
+      localStorage.setItem('shoptt_user', JSON.stringify(updatedUser));
+      showMessage('Cập nhật thông tin thành công!');
+    } catch (error) {
+      showMessage(error.response?.data?.message || 'Không thể lưu thông tin. Vui lòng thử lại.');
     }
-
-    const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
-
-    if (!phoneRegex.test(form.phone.replace(/\s/g, ''))) {
-      showMessage('Số điện thoại không hợp lệ.');
-      return;
-    }
-
-    const updatedUser = {
-      ...user,
-      ...form,
-      addresses
-    };
-
-    updateUserStorage(updatedUser);
-    showMessage('Cập nhật thông tin thành công!');
   };
 
   const resetAddressForm = () => {
@@ -267,53 +250,21 @@ function Profile() {
     showMessage('Đã cập nhật địa chỉ mặc định!');
   };
 
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-
-    const users = JSON.parse(
-      localStorage.getItem('shoptt_users') || '[]'
-    );
-
-    const currentUser = users.find(
-      (item) => item.id === user.id
-    );
-
-    if (!currentUser || currentUser.password !== passwordForm.currentPassword) {
-      showMessage('Mật khẩu hiện tại không chính xác.');
-      return;
-    }
-
     if (passwordForm.newPassword.length < 8) {
-      showMessage('Mật khẩu mới phải có ít nhất 8 ký tự.');
-      return;
+      showMessage('Mật khẩu mới phải có ít nhất 8 ký tự.'); return;
     }
-
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      showMessage('Mật khẩu xác nhận không khớp.');
-      return;
+      showMessage('Mật khẩu xác nhận không khớp.'); return;
     }
-
-    const updatedUser = {
-      ...user,
-      password: passwordForm.newPassword
-    };
-
-    const updatedUsers = users.map((item) =>
-      item.id === user.id ? updatedUser : item
-    );
-
-    localStorage.setItem(
-      'shoptt_users',
-      JSON.stringify(updatedUsers)
-    );
-
-    setPasswordForm({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: ''
-    });
-
-    showMessage('Đổi mật khẩu thành công!');
+    try {
+      const response = await api.put('/auth/change-password', passwordForm);
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      showMessage(response.data?.message || 'Đổi mật khẩu thành công!');
+    } catch (error) {
+      showMessage(error.response?.data?.message || 'Không thể đổi mật khẩu.');
+    }
   };
 
   const handleLogout = () => {
@@ -322,6 +273,7 @@ function Profile() {
     }
 
     localStorage.removeItem('shoptt_user');
+    localStorage.removeItem('token');
     navigate('/login');
   };
 

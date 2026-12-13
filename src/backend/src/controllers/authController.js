@@ -1,6 +1,3 @@
-// Vai trò tệp: Nhận yêu cầu xác thực, kiểm tra dữ liệu đầu vào, gọi dịch vụ tài khoản và định dạng phản hồi HTTP.
-// Luồng tổng quát: nhận/cấu hình dữ liệu -> thực hiện trách nhiệm mô-đun -> xuất kết quả cho phần còn lại của ứng dụng.
-
 const AuthService = require("../services/authService");
 const generateToken = require("../utils/generateToken");
 
@@ -12,10 +9,29 @@ exports.register = async (req, res) => {
     try {
         const { fullName, email, password, phone } = req.body;
 
+        // Kiểm tra dữ liệu
         if (!fullName || !email || !password) {
             return res.status(400).json({
                 success: false,
                 message: "Vui lòng nhập đầy đủ thông tin"
+            });
+        }
+
+        if (
+            typeof fullName !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Dữ liệu không hợp lệ"
+            });
+        }
+
+        if (fullName.trim().length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Họ tên không được để trống"
             });
         }
 
@@ -26,16 +42,20 @@ exports.register = async (req, res) => {
             });
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Đăng ký tài khoản
         const user = await AuthService.register({
             fullName: fullName.trim(),
-            email: email.trim().toLowerCase(),
+            email: normalizedEmail,
             password,
             phone
         });
 
+        // Tạo JWT
         const token = generateToken(user);
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             message: "Đăng ký tài khoản thành công",
             data: {
@@ -45,9 +65,11 @@ exports.register = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
+        console.error("REGISTER ERROR:", error);
+
+        return res.status(400).json({
             success: false,
-            message: error.message
+            message: error.message || "Đăng ký thất bại"
         });
     }
 };
@@ -60,6 +82,7 @@ exports.login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
+        // Kiểm tra dữ liệu
         if (!email || !password) {
             return res.status(400).json({
                 success: false,
@@ -67,14 +90,29 @@ exports.login = async (req, res) => {
             });
         }
 
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Dữ liệu đăng nhập không hợp lệ"
+            });
+        }
+
+        // Chuẩn hóa email
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Xác thực tài khoản
         const user = await AuthService.login(
-            email.trim().toLowerCase(),
+            normalizedEmail,
             password
         );
 
+        // Tạo JWT
         const token = generateToken(user);
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Đăng nhập thành công",
             data: {
@@ -84,9 +122,11 @@ exports.login = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(401).json({
+        console.error("LOGIN ERROR:", error);
+
+        return res.status(401).json({
             success: false,
-            message: error.message
+            message: error.message || "Đăng nhập thất bại"
         });
     }
 };
@@ -108,15 +148,42 @@ exports.getMe = async (req, res) => {
             });
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             data: user
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("GET ME ERROR:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Không thể lấy thông tin người dùng"
         });
+    }
+};
+
+// CẬP NHẬT PROFILE
+exports.updateProfile = async (req, res) => {
+    try {
+        const user = await AuthService.updateProfile(req.user.userId, req.body);
+        if (!user) return res.status(404).json({ success: false, message: "Không tìm thấy người dùng" });
+        return res.json({ success: true, message: "Cập nhật thông tin thành công", data: user });
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message || "Cập nhật thất bại" });
+    }
+};
+
+// ĐỔI MẬT KHẨU
+exports.changePassword = async (req, res) => {
+    try {
+        const { currentPassword, newPassword, confirmPassword } = req.body;
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({ success: false, message: "Mật khẩu xác nhận không khớp" });
+        }
+        await AuthService.changePassword(req.user.userId, currentPassword, newPassword);
+        return res.json({ success: true, message: "Đổi mật khẩu thành công" });
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message || "Đổi mật khẩu thất bại" });
     }
 };

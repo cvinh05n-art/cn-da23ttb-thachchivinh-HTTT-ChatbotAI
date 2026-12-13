@@ -1,0 +1,16 @@
+import { useEffect, useState } from 'react';
+import { Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import api from '../../../services/api';
+import '../Customers/UserManagement.css';
+export default function AdminAccountList() {
+ const [rows,setRows]=useState([]); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [show,setShow]=useState(false); const [saving,setSaving]=useState(false);
+ const empty={fullName:'',email:'',phone:'',password:''}; const [form,setForm]=useState(empty);
+ const load=async()=>{try{setLoading(true);setError('');const r=await api.get('/admin-users/admins');setRows(r.data.data||[]);}catch(e){setError(e.response?.data?.message||'Không thể tải tài khoản quản trị.');}finally{setLoading(false);}};
+ useEffect(()=>{load();},[]);
+ const submit=async e=>{e.preventDefault();try{setSaving(true);await api.post('/admin-users/admins',form);setShow(false);setForm(empty);await load();alert('Đã tạo tài khoản quản trị.');}catch(e){alert(e.response?.data?.message||'Không thể tạo tài khoản.');}finally{setSaving(false);}};
+ return <section className="admin-users-page"><div className="um-heading"><div><h1>Quản lý tài khoản quản trị</h1><p>Quản lý các tài khoản có quyền truy cập khu vực Admin.</p></div><div className="um-actions"><button className="um-button secondary" onClick={load}><RefreshCw size={16}/> Làm mới</button><button className="um-button" onClick={()=>setShow(true)}><Plus size={17}/> Thêm tài khoản</button></div></div>
+ <div className="um-stats"><ShieldCheck/><div><span>Tổng tài khoản quản trị</span><strong>{rows.length}</strong></div></div>{error&&<div className="um-error">{error}</div>}
+ <div className="um-table-wrap"><table className="um-table"><thead><tr><th>Mã</th><th>Họ và tên</th><th>Email</th><th>Điện thoại</th><th>Ngày tạo</th><th>Vai trò</th></tr></thead><tbody>{loading?<tr><td colSpan="6" className="um-empty">Đang tải dữ liệu...</td></tr>:rows.length?rows.map(a=><tr key={a.UserID}><td>#{a.UserID}</td><td><b>{a.FullName}</b></td><td>{a.Email}</td><td>{a.Phone||'—'}</td><td>{a.CreatedAt?new Date(a.CreatedAt).toLocaleDateString('vi-VN'):'—'}</td><td><span className="um-role">Admin</span></td></tr>):<tr><td colSpan="6" className="um-empty">Chưa có tài khoản quản trị.</td></tr>}</tbody></table></div>
+ {show&&<div className="um-modal-backdrop"><form className="um-modal" onSubmit={submit}><button type="button" className="um-close" onClick={()=>setShow(false)}><X/></button><h2>Tạo tài khoản quản trị</h2><label>Họ và tên<input required value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></label><label>Email<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Số điện thoại<input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label>Mật khẩu (ít nhất 8 ký tự)<input type="password" minLength="8" required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label><div className="um-form-actions"><button type="button" className="um-button secondary" onClick={()=>setShow(false)}>Hủy</button><button className="um-button" disabled={saving}>{saving?'Đang tạo...':'Tạo tài khoản'}</button></div></form></div>}
+ </section>;
+}

@@ -34,7 +34,7 @@ function Cart() {
     setCartItems(savedCart);
 
     setSelectedItems(
-      savedCart.map((item, index) => `${item.productId}-${item.size}-${item.color}-${index}`)
+      savedCart.map((item, index) => `${item.variantId || item.productId}-${index}`)
     );
   }, []);
 
@@ -49,7 +49,7 @@ function Cart() {
   };
 
   const getItemKey = (item, index) =>
-    `${item.productId}-${item.size}-${item.color}-${index}`;
+    `${item.variantId || item.productId}-${index}`;
 
   const updateQuantity = (index, amount) => {
     const updated = [...cartItems];
@@ -202,8 +202,7 @@ function Cart() {
 
                       <div>
                         <h3>{item.name}</h3>
-                        <p>Màu: {item.color}</p>
-                        <p>Kích thước: {item.size}</p>
+                        <p>{item.variantDescription || "Biến thể mặc định"}</p>
                       </div>
                     </div>
 

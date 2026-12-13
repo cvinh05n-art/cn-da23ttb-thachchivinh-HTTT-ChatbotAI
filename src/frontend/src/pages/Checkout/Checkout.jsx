@@ -10,10 +10,12 @@ import {
   Banknote,
   ShoppingBag,
   ArrowLeft,
-  CheckCircle2
+  CheckCircle2,
+  Copy
 } from 'lucide-react';
 
 import './Checkout.css';
+import api from '../../services/api';
 
 const formatPrice = (price) =>
   price.toLocaleString('vi-VN') + 'đ';
@@ -25,6 +27,9 @@ function Checkout() {
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderCode, setOrderCode] = useState('');
+  const [bankTransfer, setBankTransfer] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [copiedField, setCopiedField] = useState('');
 
   const [form, setForm] = useState({
     fullName: '',
@@ -42,6 +47,17 @@ function Checkout() {
     );
 
     setItems(checkoutItems);
+
+    // Tự điền thông tin tài khoản đã đăng nhập nếu có.
+    const savedUser = JSON.parse(localStorage.getItem('shoptt_user') || 'null');
+    if (savedUser) {
+      setForm((current) => ({
+        ...current,
+        fullName: savedUser.FullName || savedUser.fullName || current.fullName,
+        phone: savedUser.Phone || savedUser.phone || current.phone,
+        email: savedUser.Email || savedUser.email || current.email
+      }));
+    }
   }, []);
 
   const subtotal = items.reduce(
@@ -55,6 +71,17 @@ function Checkout() {
 
   const total = subtotal + shippingFee;
 
+  const copyPaymentValue = async (value, field) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(String(value));
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(''), 1800);
+    } catch {
+      alert('Không thể sao chép tự động. Vui lòng chọn và sao chép nội dung.');
+    }
+  };
+
   const handleChange = (e) => {
     // Dùng thuộc tính name của input để cập nhật đúng trường trong form.
     setForm({
@@ -63,7 +90,7 @@ function Checkout() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (items.length === 0) {
@@ -71,73 +98,56 @@ function Checkout() {
       return;
     }
 
-    // Chuẩn hóa khoảng trắng trước khi kiểm tra số điện thoại Việt Nam.
-    const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Vui lòng đăng nhập trước khi đặt hàng.');
+      navigate('/login');
+      return;
+    }
 
+    const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
     if (!phoneRegex.test(form.phone.replace(/\s/g, ''))) {
       alert('Số điện thoại không hợp lệ.');
       return;
     }
 
-    // Tạo đơn hàng minh họa; dữ liệu hiện được lưu ở localStorage.
-    const newOrder = {
-      orderCode: 'ST' + Date.now(),
-      customer: form,
-      products: items,
-      subtotal,
-      shippingFee,
-      total,
-      paymentMethod,
-      createdAt: new Date().toISOString(),
-      status: 'Chờ xác nhận'
-    };
+    try {
+      setSubmitting(true);
+      const shippingAddress = [form.address, form.city].filter(Boolean).join(', ');
+      const response = await api.post('/orders', {
+        recipientName: form.fullName,
+        phone: form.phone,
+        shippingAddress,
+        paymentMethod,
+        items: items.map((item) => ({
+          variantId: Number(item.variantId),
+          quantity: Number(item.quantity)
+        }))
+      });
 
-    // Lưu đơn hàng minh họa ở frontend
-    const orders = JSON.parse(
-      localStorage.getItem('shoptt_orders') || '[]'
-    );
-
-    orders.push(newOrder);
-
-    localStorage.setItem(
-      'shoptt_orders',
-      JSON.stringify(orders)
-    );
-
-    // Xóa các sản phẩm đã thanh toán khỏi giỏ hàng
-    const cart = JSON.parse(
-      localStorage.getItem('shoptt_cart') || '[]'
-    );
-
-    const remainingCart = [...cart];
-
-    items.forEach((checkoutItem) => {
-      const index = remainingCart.findIndex(
-        (cartItem) =>
-          cartItem.productId === checkoutItem.productId &&
-          cartItem.size === checkoutItem.size &&
-          cartItem.color === checkoutItem.color &&
+      const created = response.data.data;
+      const cart = JSON.parse(localStorage.getItem('shoptt_cart') || '[]');
+      const remainingCart = [...cart];
+      items.forEach((checkoutItem) => {
+        const index = remainingCart.findIndex((cartItem) =>
+          Number(cartItem.variantId) === Number(checkoutItem.variantId) &&
           cartItem.quantity >= checkoutItem.quantity
-      );
-
-      if (index !== -1) {
-        remainingCart[index].quantity -= checkoutItem.quantity;
-
-        if (remainingCart[index].quantity <= 0) {
-          remainingCart.splice(index, 1);
+        );
+        if (index !== -1) {
+          remainingCart[index].quantity -= checkoutItem.quantity;
+          if (remainingCart[index].quantity <= 0) remainingCart.splice(index, 1);
         }
-      }
-    });
-
-    localStorage.setItem(
-      'shoptt_cart',
-      JSON.stringify(remainingCart)
-    );
-
-    localStorage.removeItem('shoptt_checkout');
-
-    setOrderCode(newOrder.orderCode);
-    setOrderSuccess(true);
+      });
+      localStorage.setItem('shoptt_cart', JSON.stringify(remainingCart));
+      localStorage.removeItem('shoptt_checkout');
+      setOrderCode(created.orderCode || `ST${created.orderId}`);
+      setBankTransfer(created.bankTransfer || null);
+      setOrderSuccess(true);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Không thể tạo đơn hàng. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (orderSuccess) {
@@ -146,10 +156,10 @@ function Checkout() {
 
         <CheckCircle2 size={65} />
 
-        <h1>Đặt hàng thành công!</h1>
+        <h1>Đơn hàng đã được tạo!</h1>
 
         <p>
-          Cảm ơn bạn đã mua sắm tại ShopTT.
+          ShopTT đã ghi nhận đơn hàng của bạn. Vui lòng kiểm tra thông tin bên dưới.
         </p>
 
         <div className="success-order-code">
@@ -157,9 +167,45 @@ function Checkout() {
         </div>
 
         <p className="success-note">
-          Đây là đơn hàng minh họa trên trình duyệt.
-          Hệ thống chưa gửi đơn hàng đến máy chủ.
+          Đơn hàng đã được lưu. Đây chưa phải xác nhận thanh toán.
         </p>
+
+        {bankTransfer ? (
+          <section className="bank-transfer-panel">
+            <h2>Thông tin chuyển khoản</h2>
+            <p className="bank-transfer-warning">
+              Vui lòng chuyển đúng số tiền và ghi chính xác nội dung chuyển khoản bên dưới.
+              Đơn hàng chỉ được xác nhận thanh toán sau khi ShopTT kiểm tra giao dịch.
+            </p>
+            {bankTransfer.qrUrl ? (
+              <img className="bank-transfer-qr" src={bankTransfer.qrUrl} alt="Mã QR chuyển khoản VietQR" />
+            ) : (
+              <p className="bank-transfer-missing">
+                ShopTT chưa cấu hình thông tin tài khoản ngân hàng. Vui lòng liên hệ cửa hàng để nhận thông tin chuyển khoản.
+              </p>
+            )}
+            <div className="bank-transfer-details">
+              {bankTransfer.bankBin && <p><span>Mã ngân hàng:</span> {bankTransfer.bankBin}</p>}
+              {bankTransfer.accountNo && (
+                <div className="transfer-copy-row"><span>Số tài khoản:</span><strong>{bankTransfer.accountNo}</strong>
+                  <button type="button" onClick={() => copyPaymentValue(bankTransfer.accountNo, 'account')}><Copy size={14} /> {copiedField === 'account' ? 'Đã sao chép' : 'Sao chép'}</button>
+                </div>
+              )}
+              {bankTransfer.accountName && <p><span>Chủ tài khoản:</span> <strong>{bankTransfer.accountName}</strong></p>}
+              <p><span>Số tiền:</span> <strong className="transfer-amount">{formatPrice(bankTransfer.amount)}</strong></p>
+              <div className="transfer-copy-row transfer-content-row"><span>Nội dung chuyển khoản:</span><strong>{bankTransfer.transferDescription}</strong>
+                <button type="button" onClick={() => copyPaymentValue(bankTransfer.transferDescription, 'description')}><Copy size={14} /> {copiedField === 'description' ? 'Đã sao chép' : 'Sao chép'}</button>
+              </div>
+            </div>
+            <p className="bank-transfer-pending">Trạng thái thanh toán: Chờ thanh toán</p>
+          </section>
+        ) : (
+          <section className="bank-transfer-panel">
+            <h2>Phương thức thanh toán: COD</h2>
+            <p>Đơn hàng đang chờ cửa hàng xác nhận. Bạn sẽ thanh toán khi nhận hàng.</p>
+            <p className="bank-transfer-pending">Trạng thái thanh toán: Chưa thanh toán</p>
+          </section>
+        )}
 
         <div className="success-actions">
           <Link to="/products">
@@ -343,7 +389,7 @@ function Checkout() {
 
                 <div>
                   <strong>Chuyển khoản ngân hàng</strong>
-                  <p>Phương thức minh họa, chưa tích hợp ngân hàng.</p>
+                  <p>Quét mã QR bằng ứng dụng ngân hàng để chuyển khoản sau khi đặt hàng.</p>
                 </div>
               </label>
 
@@ -367,7 +413,7 @@ function Checkout() {
                     <h3>{item.name}</h3>
 
                     <p>
-                      {item.size} / {item.color}
+                      {item.variantDescription || "Biến thể mặc định"}
                     </p>
 
                     <span>Số lượng: {item.quantity}</span>
@@ -406,8 +452,8 @@ function Checkout() {
               đã cung cấp là chính xác.
             </p>
 
-            <button type="submit" className="place-order-button">
-              Xác nhận đặt hàng
+            <button type="submit" className="place-order-button" disabled={submitting}>
+              {submitting ? 'Đang xử lý...' : 'Xác nhận đặt hàng'}
             </button>
 
             <Link to="/cart" className="return-cart">

@@ -422,6 +422,20 @@
   margin-top: 15px;
 }
 
+.footer-brand .footer-tagline {
+  color: #c2b09d;
+  margin-top: 8px;
+}
+
+.footer-content a {
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.footer-content a:hover {
+  color: #ffffff !important;
+}
+
 .footer-content h3 {
   font-size: 13px;
   margin-bottom: 18px;
@@ -437,6 +451,10 @@
 
 .footer-bottom {
   border-top: 1px solid #444;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
   text-align: center;
   padding: 20px;
   color: #999;

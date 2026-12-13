@@ -1,22 +1,7 @@
-// Vai trò tệp: Khai báo các URL và HTTP method, sau đó ánh xạ đến controller; nghiệp vụ được giữ ở controller/service.
-// Luồng tổng quát: nhận/cấu hình dữ liệu -> thực hiện trách nhiệm mô-đun -> xuất kết quả cho phần còn lại của ứng dụng.
-
-const express = require("express");
-const router = express.Router();
-
-const productController = require("../controllers/productController");
-const productImportController = require("../controllers/productImportController");
-const uploadExcel = require("../middlewares/uploadExcel");
-
-// Import Excel: POST /api/products/import-excel
-router.post("/import-excel", uploadExcel.single("file"), productImportController.importProductsFromExcel);
-
-// Import JSON hiện tại vẫn giữ nguyên nếu controller đã có hàm importProducts.
-if (typeof productImportController.importProducts === "function") {
-    router.post("/import", productImportController.importProducts);
-}
-
-router.get("/", productController.getAllProducts);
-router.get("/:id", productController.getProductById);
-
-module.exports = router;
+const express=require('express'); const router=express.Router();
+const c=require('../controllers/productController');
+const auth=require('../middlewares/authMiddleware');
+const admin=(req,res,next)=>{const role=req.user?.role||req.user?.Role;if(String(role).toLowerCase()!=='admin')return res.status(403).json({success:false,message:'Không có quyền quản trị'});next();};
+router.get('/',c.getAllProducts); router.get('/:id',c.getProductById);
+router.post('/',auth,admin,c.createProduct); router.post('/:id/variants',auth,admin,c.addProductVariants); router.put('/:id',auth,admin,c.updateProduct); router.delete('/:id',auth,admin,c.deleteProduct);
+module.exports=router;

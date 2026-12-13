@@ -342,3 +342,67 @@
     padding: 18px;
   }
 }
+/* BANK TRANSFER */
+.bank-transfer-panel {
+  max-width: 560px;
+  margin: 28px auto;
+  padding: 24px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.bank-transfer-panel h2 { margin-bottom: 12px; font-size: 19px; }
+.bank-transfer-warning, .bank-transfer-missing {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.bank-transfer-qr {
+  display: block;
+  width: 230px;
+  max-width: 100%;
+  height: auto;
+  margin: 18px auto;
+  border: 1px solid var(--border);
+}
+.bank-transfer-details {
+  padding: 14px;
+  background: #FAFAF8;
+  font-size: 13px;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+.bank-transfer-details p { margin: 2px 0; }
+.bank-transfer-details span { color: var(--text-secondary); }
+.bank-transfer-pending {
+  margin-top: 14px;
+  color: #946200;
+  font-weight: 600;
+  font-size: 12px;
+}
+.place-order-button:disabled { opacity: .65; cursor: wait; }
+
+.transfer-copy-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 7px 0;
+}
+.transfer-copy-row > span { color: var(--text-secondary); }
+.transfer-copy-row > strong { overflow-wrap: anywhere; }
+.transfer-copy-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 6px 9px;
+  color: var(--button);
+  font-size: 11px;
+  cursor: pointer;
+}
+.transfer-copy-row button:hover { border-color: var(--accent); }
+.transfer-content-row { padding-top: 9px; border-top: 1px dashed var(--border); }
+.transfer-content-row > strong { font-size: 15px; letter-spacing: .3px; color: var(--button); }
+.transfer-amount { color: #176b3a; font-size: 16px; }

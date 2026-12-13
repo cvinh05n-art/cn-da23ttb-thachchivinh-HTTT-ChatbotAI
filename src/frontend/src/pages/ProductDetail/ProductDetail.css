@@ -247,11 +247,34 @@
 }
 
 .detail-notification {
-  padding: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 15px;
   margin-top: 15px;
   background: #F0F3EB;
   color: #526343;
   font-size: 12px;
+}
+
+.detail-notification.success {
+  border: 1px solid #d9e4d0;
+}
+
+.detail-cart-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #554636;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.detail-cart-link:hover {
+  text-decoration: underline;
 }
 
 /* BENEFITS */
